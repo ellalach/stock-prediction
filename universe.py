@@ -13,4 +13,20 @@ week=spy_dates.dt.to_period("W") #labels each date with the week it belongs to
 week_ends=spy_dates.groupby(week).max() #last trading day in each week
 
 weekly=prices[prices["date"].isin(week_ends)] #filter prices to only include the last trading day of each week
-print(len(week_ends), len(weekly)) #check that the number of weeks matches the number of rows in weekly prices
+
+members=pd.read_csv("sp_500_historical_components.csv", parse_dates=["date"])
+rename={"FB":"META", "GOOG":"GOOGL"} #rename tickers to match yfinance naming conventions
+
+pieces=[]
+for day in week_ends:
+    row=members[members["date"]<=day]["tickers"].iloc[-1] #get the most recent S&P 500 components for each week
+    names=set()
+    for ticker in row.split(","):
+        clean=((ticker.strip().split(" ")[0]).replace(".", "-"))
+        names.add(rename.get(clean, clean))
+
+    today=weekly[(weekly["date"]==day)&(weekly["ticker"].isin(names))]
+    pieces.append(today.nlargest(100, "avg_dollar_volume")) #get the 100 most liquid stocks for each week
+
+universe=pd.concat(pieces, ignore_index=True)
+universe.to_parquet("universe.parquet")
